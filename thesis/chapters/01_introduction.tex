@@ -1,0 +1,206 @@
+% =============================================================================
+% Chapter 1 -- Introduction
+% =============================================================================
+
+\chapter{Introduction}
+\label{ch:introduction}
+
+\section{Background and Motivation}
+\label{sec:intro:motivation}
+
+In machine learning, binary classification is the task of assigning one
+of two possible labels to an instance based on a classification rule
+estimated from training data. This task is \emph{imbalanced} if the
+training set contains significantly fewer examples of one class than
+the other one. The degree of this imbalance is commonly represented as
+the \emph{imbalance ratio} ($\IR$), which is the number of
+majority-class instances divided by the number of minority-class
+instances~\cite{he2009learning, fernandez2018smote}. According to the
+KEEL imbalanced-benchmark repository, datasets with an $\IR$ between
+$1.5$ and $9$ are considered imbalanced and the ones with an $\IR$ of
+$9$ or more are considered highly imbalanced~\cite{alcala2011keel,
+fernandez2018smote}. The class with the smaller number of instances is
+called the \emph{minority class}, and the class with the larger number
+is called the \emph{majority class}. Credit-card fraud
+detection~\cite{dal2014learned} classifies fraudulent transactions
+among millions of healthy transactions. Medical
+screening~\cite{mazurowski2008training, litjens2017survey} classifies
+positive cases in populations where the prevalence of the target
+pathology is below $1\%$. In breast-cancer screening the
+cancer-detection rate is $5.1$ per $1\,000$ examinations
+($\approx 0.51\%$)~\cite{lehman2017bcsc}. Network intrusion
+detection~\cite{tavallaee2009detailed} classifies attacks against
+normal traffic, and automated visual
+inspection~\cite{wang2016automatically} classifies defective units on
+a production line. SMS spam
+filtering~\cite{almeida2011contributions} classifies spam against real
+messages (hams).
+
+Binary classifiers such as logistic regression, learn a decision
+function by minimizing empirical loss across the training data. This
+function divides the feature space into two distinct regions which is
+separated by a \emph{decision boundary} which is the exact threshold
+where the model is equally uncertain about which class to predict.
+Then, new instances are classified based on which region they fall
+into. Since standard empirical risk minimization assigns equal weight
+to every training example, a high imbalance ratio ($\IR \gg 1$) causes
+the majority class to heavily bias the loss gradient during
+optimization~\cite{japkowicz2002class, he2009learning,
+chawla2002smote}.
+
+Minimizing the loss shifts the decision boundary into the minority
+region, meaning each minority instance reclassified as majority adds
+one error, while the same shift corrects roughly $\IR$ times as many
+majority instances. The effect appears precisely in the metrics that
+weight the minority class. Minority recall decreases first, since a
+larger fraction of minority instances now falls on the majority side
+of the boundary. F1 and G-mean decrease with it, as both are built on
+recall and combined with precision and with specificity. Plain
+accuracy remains close to the majority prior. The majority class is
+still classified almost perfectly, and this high value masks the
+weakness on classification of the minority class. For this reason,
+imbalanced-learning papers report ROC-AUC, F1, and G-mean, which are
+the three metrics that dominate their empirical tables, and those
+recommended (sometimes alongside precision--recall AUC or balanced
+accuracy) by three methodological surveys~\cite{he2009learning,
+fernandez2018smote, branco2016survey}, all of which explicitly advise
+against plain accuracy on imbalanced problems.
+Figure~\ref{fig:intro:metrics} summarizes the headline metric reported
+by each SMOTE-family paper and each survey.
+
+\input{chapters/figures/fig_intro_metrics}
+
+The present thesis reports F1 (the F-measure with $\beta = 1$),
+G-mean, ROC-AUC, and balanced accuracy in
+Chapter~\ref{ch:evaluation}.
+
+Two design choices in SMOTE motivate both the family of variants and
+the methods proposed in this thesis. First one is the interpolation
+that limits synthetic instances to a one-dimensional line, and the
+second one is the seed set that is taken to be the full minority class
+without filtering or reweighing. The formal consequences of both
+choices are stated in Section~\ref{sec:rw:smote}.
+
+Common variants of SMOTE each address one of the two design choices,
+and they can be grouped into three sub-families surveyed in
+Section~\ref{sec:rw:smote}. \emph{Boundary-aware} variants restrict or
+reweigh the seed set, \emph{clustering-based} variants restrict the
+generation region to minority-dominated clusters, and
+\emph{distribution-aware} variants replace the line segment with an
+interpolant geometry of higher dimension. The proposed method of
+Chapter~\ref{ch:methodology}, GVM-CO, is methodologically closest to
+the distribution-aware variant Geometric
+SMOTE~\cite{douzas2019geometric}; both replace the linear interpolant
+with a region, and Section~\ref{sec:rw:gap} positions the two in
+detail.
+
+The gap in the SMOTE family that motivates the present work concerns
+the synthetic-sample geometry. The SMOTE family, its seed-selection
+rules, and the formal notion of the \emph{geometric structure} of a
+finite point cloud are discussed in Section~\ref{sec:rw:seed}.
+
+\section{Problem Statement and Research Questions}
+\label{sec:intro:rqs}
+
+The problem addressed by this thesis is the following. A training set
+drawn from an imbalanced binary classification task consists of
+labelled instances, with one class less represented than the other. An
+oversampling procedure rebalances the set by synthesizing additional
+minority instances, and the thesis is concerned with the design of
+this procedure. Adopting the notation introduced in
+Section~\ref{sec:rw:imbalance}, in which $D$ denotes the imbalanced
+training set and $\IR$ its imbalance ratio, an oversampler is a
+procedure that, given the training set and a target imbalance ratio
+$\IR^\star \le \IR$, returns a resampled training set with that target
+ratio,
+\begin{equation*}
+  \mathcal{O}(D, \IR^\star) = D',
+  \qquad \IR(D') = \IR^\star.
+\end{equation*}
+The objective is to construct $\mathcal{O}$ such that a classifier
+trained on $\mathcal{O}(D, \IR^\star)$ outperforms the same classifier
+trained on $\mathcal{O}_{\mathrm{SMOTE}}(D, \IR^\star)$ in terms of
+F1, G-mean, and balanced accuracy on the test fold.
+
+The objective decomposes into three research questions:
+
+\begin{description}[leftmargin=!, labelwidth=\widthof{\textbf{RQ3:}}]
+  \item[\textbf{RQ1}] Does replacing SMOTE's one-dimensional line
+        segment with a two-dimensional disk change classification
+        performance on the KEEL imbalanced
+        benchmarks, when classifiers and cross-validation
+        protocol are fixed?
+  \item[\textbf{RQ2}] Does biasing the angular distribution of
+        synthetic samples by a Von Mises factor, with mean
+        direction chosen to point away from the local majority,
+        improve classification beyond the disk geometry
+        alone?
+  \item[\textbf{RQ3}] Does the construction generalize to a
+        natural-language imbalanced classification task, specifically SMS
+        spam detection on the UCI SMS Spam
+        Collection~\cite{almeida2011contributions}, when the text
+        is converted to dense features by TF-IDF followed by
+        TruncatedSVD?
+\end{description}
+
+The three questions are answered empirically in
+Chapter~\ref{ch:evaluation} and discussed in
+Chapter~\ref{ch:conclusions}; Section~\ref{sec:intro:findings} below
+gives the headline numerical outcome.
+
+\section{Contributions}
+\label{sec:intro:contributions}
+
+The thesis makes two concrete contributions, each accompanied by
+an open-source reference implementation and a comma-separated
+results file under \texttt{results/tables/} in the companion
+repository:
+
+\begin{enumerate}[label=\textbf{C\arabic*.}, leftmargin=*]
+  \item \textbf{GVM-CO, a gravity-biased circular oversampler}: it
+        replaces the SMOTE line with a disk and biases each synthetic
+        instance toward the locally denser regions of the minority
+        class (the mechanism is developed in
+        Chapter~\ref{ch:methodology}). GVM-CO operates on a seed set
+        produced by one of two standard rules from the SMOTE
+        literature: SMOTE's exhaustive-uniform
+        rule~\cite{chawla2002smote} or Borderline-SMOTE's DANGER
+        rule~\cite{han2005borderline}. Alongside it, the thesis
+        constructs a control model (Section~\ref{sec:method:control})
+        for exactly this comparison: the control isolates the
+        line-to-disk transition itself, against which GVM-CO's further
+        redesign is measured.
+  \item \textbf{Empirical validation} on the imbalanced binary
+        benchmarks from the KEEL repository and on the UCI SMS
+        Spam Collection. Each tabular dataset is processed in its
+        native feature space; the SMS Spam corpus is represented
+        by TF-IDF ($1$--$2$ grams) followed by TruncatedSVD to
+        64 dimensions.
+\end{enumerate}
+
+\section{Preview of Findings}
+\label{sec:intro:findings}
+
+\flagrerun{The headline finding of Chapter~\ref{ch:evaluation} is that
+oversampling improves F1 over no oversampling, but the individual
+oversamplers, including SMOTE, its variants, and GVM-CO, are
+statistically indistinguishable from one another (their mean F1-scores
+differ by at most about $0.012$). The full statistical tests are
+reported in Section~\ref{sec:eval:stats}.}
+
+\section{Reading Path}
+\label{sec:intro:reading-path}
+
+\flagrerun{Chapter~\ref{ch:related-works} reviews class imbalance,
+the SMOTE family and its seed-selection rules, and the
+Friedman--Nemenyi testing framework used in the
+evaluation~\cite{demsar2006statistical}.
+Chapter~\ref{ch:methodology} derives the control model (Section~\ref{sec:method:control}) and GVM-CO (Section~\ref{sec:method:gvm}), together with the two standard seed-selection rules on which both operate (Section~\ref{sec:method:seed}); the methods are given schematics and pseudocode.
+Chapter~\ref{ch:evaluation} states the experimental protocol and
+reports four studies: tabular classification
+(Section~\ref{sec:eval:tabular}), SMS Spam
+(Section~\ref{sec:eval:nlp}), statistical tests
+(Section~\ref{sec:eval:stats}), and ablations
+(Section~\ref{sec:eval:ablations}).
+Chapter~\ref{ch:conclusions} answers the three research questions,
+states limitations, and lists future work.}
