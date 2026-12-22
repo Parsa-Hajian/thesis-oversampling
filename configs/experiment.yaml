@@ -1,0 +1,104 @@
+# Full experiment matrix configuration
+# ======================================
+
+random_state: 42
+output_dir: "results"
+
+# --- Datasets ---
+datasets:
+  keel_uci:
+    - ecoli1
+    - ecoli2
+    - ecoli3
+    - glass1
+    - glass4
+    - yeast1
+    - yeast3
+    - new-thyroid1
+    - haberman
+    - vehicle0
+    - pima
+    - wisconsin
+    - heart
+    - ionosphere
+  nlp:
+    - sms_spam
+
+# --- Seed Selection ---
+# Seed selection is no longer a separate pipeline stage; the seed rule
+# (exhaustive uniform vs Borderline DANGER) is a parameter of GVM-CO
+# (seed_rule). A single no-op entry keeps the runner loop intact.
+seed_strategies:
+  - name: "none"
+    params: {}
+
+# --- Proposed Methods ---
+proposed_methods:
+  # GVM-CO: gravity-biased Von Mises (minority-gravity design).
+  # Two algorithms (global / per-circle gravity) x two seed rules.
+  - name: "gvm_global_exhaustive"
+    class: "gravity_vonmises"
+    params: {gravity_source: "global", seed_rule: "exhaustive", p: 8, K: 3, kappa_max: 8.0, gamma: 2.0, beta: 0.5}
+  - name: "gvm_global_danger"
+    class: "gravity_vonmises"
+    params: {gravity_source: "global", seed_rule: "danger", p: 8, K: 3, kappa_max: 8.0, gamma: 2.0, beta: 0.5}
+  - name: "gvm_local_exhaustive"
+    class: "gravity_vonmises"
+    params: {gravity_source: "local", seed_rule: "exhaustive", p: 8, kappa_max: 8.0, gamma: 2.0, beta: 0.5}
+  - name: "gvm_local_danger"
+    class: "gravity_vonmises"
+    params: {gravity_source: "local", seed_rule: "danger", p: 8, kappa_max: 8.0, gamma: 2.0, beta: 0.5}
+
+  # Geometry-only control (disk, uniform; no gravity)
+  - name: "circular_smote"
+    class: "circular_smote"
+    params: {k: 5}
+
+# --- Baseline Methods ---
+baselines:
+  - "none"
+  - "ros"
+  - "smote"
+  - "borderline_smote"
+  - "adasyn"
+  - "svm_smote"
+  - "kmeans_smote"
+
+# --- Denoising ablation ---
+denoise_methods:
+  - null        # No denoising
+  - "tomek"
+  - "enn"
+
+# --- Classifiers ---
+classifiers:
+  - "knn"
+  - "decision_tree"
+  - "svm_rbf"
+  - "naive_bayes"
+  - "mlp"
+  - "logistic_regression"
+  - "random_forest"
+
+# --- Evaluation ---
+evaluation:
+  cv_folds: 5
+  report_median: true
+  metrics:
+    - "auc"
+    - "g_mean"
+    - "f_measure"
+    - "balanced_accuracy"
+    - "precision"
+    - "sensitivity"
+
+# --- Statistical Tests ---
+statistical_tests:
+  alpha: 0.05
+  tests:
+    - "friedman"
+    - "holm"
+    - "nemenyi"
+
+# --- K optimization for KNN in algorithms ---
+k_grid: [3, 5, 7, 9, 11]
